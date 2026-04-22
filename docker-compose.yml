@@ -1,0 +1,61 @@
+# ─── What is Docker Compose? ──────────────────────────────────────────────────
+# Instead of running `docker run` manually for each container, Compose lets you
+# describe your entire multi-container setup in one file and start it all with
+# `docker compose up`.
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Three instances of our app ───────────────────────────────────────────────
+  # This simulates what a real load-balanced deployment looks like.
+  # In production these might be on different physical machines or cloud VMs.
+  # Each gets a SERVER_ID so you can see which one handled your request.
+  # ─────────────────────────────────────────────────────────────────────────────
+  app1:
+    build: ./app
+    environment:
+      SERVER_ID: "server-1"
+      PORT: "3000"
+    networks:
+      - app-network
+
+  app2:
+    build: ./app
+    environment:
+      SERVER_ID: "server-2"
+      PORT: "3000"
+    networks:
+      - app-network
+
+  app3:
+    build: ./app
+    environment:
+      SERVER_ID: "server-3"
+      PORT: "3000"
+    networks:
+      - app-network
+
+  # ── Nginx (reverse proxy + load balancer) ────────────────────────────────────
+  # This is the ONLY container that exposes a port to your host machine.
+  # All traffic enters here; Nginx decides which app instance handles it.
+  # app1/app2/app3 are NOT directly reachable from outside — only Nginx is.
+  # That's the "reverse proxy" pattern: hide your servers behind one entry point.
+  # ─────────────────────────────────────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:80"      # your machine port 8080 → nginx port 80
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app1
+      - app2
+      - app3
+    networks:
+      - app-network
+
+networks:
+  # A private Docker network — containers on it can talk to each other by name
+  # (e.g. "app1", "app2") but nothing outside can reach them directly.
+  app-network:
+    driver: bridge
